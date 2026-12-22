@@ -15,7 +15,7 @@ const ICO = {
   no: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>' };
 const PDF = '<svg class="pdf" viewBox="0 0 32 40" aria-hidden="true"><path d="M2 0h20l10 10v28a2 2 0 01-2 2H2a2 2 0 01-2-2V2a2 2 0 012-2z" fill="var(--rojo)"/><path d="M22 0l10 10H22z" fill="#ffc9c2"/><path d="M6 20h20M6 26h20M6 32h13" stroke="#fff" stroke-width="2.5"/></svg>';
 const ESTADOS = ['Ejecutado', 'Culminado sin ejecución', 'En ejecución', 'Cierre inconcluso', 'Programado', 'Sin programar'];
-const SING = { Docentes: 'docente', Tutores: 'tutor' };
+const SING = { Docentes: 'docente', Tutores: 'tutor', Asesores: 'asesor', Directivos: 'directivo' };
 let D, docs, IE, sit = 'activo', cod = null, ocultos = {};
 try { ocultos = JSON.parse(localStorage.getItem('mon06-ocultos')) || {}; } catch {}
 
@@ -26,6 +26,9 @@ const nom = (e, m) => e === 'nd' ? 'Sin datos' : e === 'si' ? 'Cumplió' : m.sit
 const chip = (e, m) => { const c = m.situacion === 'concluido' && e === 'pro' ? 'no' : e; return `<span class="est e-${c}">${ICO[c]}${nom(e, m)}</span>`; };
 const mon = id => D.monitoreos.find(m => m.id === id);
 const filas = id => D.avance.filter(a => a[0] === id);
+// Avance de una IE. MundoIE no trae código modular: sus filas usan "L" + código de local + modalidad.
+const local = e => `L${e[1]}-${/^Básica Alt/.test(e[3]) ? 'EBA' : /^Básica Esp/.test(e[3]) ? 'EBE' : 'EBR'}`;
+const suyas = e => D.avance.filter(a => (a[1] === e[0] || a[1] === local(e)) && mon(a[0]).paraIE);
 const total = m => filas(m.id).reduce((x, a) => x + hecho(a), 0);
 const uni = m => m.unidad === 'IE' ? 'IE' : m.unidad === 'UGEL' ? 'registro' : m.unidad.toLowerCase();
 const cuentas = L => [L.filter(m => m.situacion === 'activo').length, L.filter(m => m.situacion === 'concluido').length];
@@ -48,11 +51,11 @@ function resumen() {
 const minus = s => s.toLowerCase().replace('ugel', 'UGEL');
 function verMon(m) {
   const F = filas(m.id), t = total(m), p = pct(t, m.meta), g = Math.max(0, m.meta - t), base = m.pctMeta ? F.length : m.meta;
-  const S = ESTADOS.map((e, i) => [e, F.reduce((x, a) => x + a[3 + i], 0)]); S.push(['Sin registrar', Math.max(0, base - S.reduce((x, s) => x + s[1], 0))]);
+  const S = (m.estados || ESTADOS).map((e, i) => [e, F.reduce((x, a) => x + a[3 + i], 0)]); S.push([m.sinRegistro || 'Sin registrar', Math.max(0, base - S.reduce((x, s) => x + s[1], 0))]);
   const mx = Math.max(...S.map(s => s[1]), 1);
   $('#visor').innerHTML = `<form method="dialog"><button class="cer" aria-label="Cerrar">×</button></form><div class="dcab">${anillo(p, pt(p), !g)}<div><h2 id="vt">${h(m.nombre)}</h2><p>${n(t)} de ${n(m.meta)} ${h(uni(m))}. ${g ? `${g > 1 ? "Faltan" : "Falta"} ${n(g)} para la meta.` : 'Meta alcanzada.'}</p></div></div>
 <h3>Estado de los registros</h3><ul class="estados">${S.filter(s => s[1]).map(s => `<li><span>${s[0]}</span><b>${n(s[1])}</b><i><i style="width:${s[1] / mx * 100}%"></i></i></li>`).join('')}</ul>
-<p class="nota">${[m.pctMeta ? `La meta es el ${Math.round(m.pctMeta * 100)} % de las ${F.length} IE` : '', plazo(m), abierto(m) ? 'SIMON aún permite registrar' : '', `${h(m.plan)}, ${h(m.inst)}`, 'Datos de SIMON al ' + fecha(m.corte)].filter(Boolean).join('. ')}.</p>${docs.documentos.some(x => x.plan === m.plan) ? `<a class="btn" href="#doc-${m.plan.toLowerCase()}">Ver instructivos y oficios</a>` : ''}`;
+<p class="nota">${[m.pctMeta ? `La meta es el ${Math.round(m.pctMeta * 100)} % de las ${F.length} IE` : '', plazo(m), abierto(m) ? 'SIMON aún permite registrar' : '', `${h(m.plan)}, ${h(m.inst)}`, `Datos de ${h(m.fuente || 'SIMON')} al ${fecha(m.corte)}`].filter(Boolean).join('. ')}.</p>${m.nota ? `<p class="nota">${h(m.nota)}</p>` : ''}${docs.documentos.some(x => x.plan === m.plan) ? `<a class="btn" href="#doc-${m.plan.toLowerCase()}">Ver instructivos y oficios</a>` : ''}`;
   $('#visor').showModal();
 }
 
@@ -77,10 +80,10 @@ function miIE() {
 }
 function tarIE(a) {
   const m = mon(a[0]), e = est(a), doc = SING[m.unidad];
-  return `<li class="t-${e}"><div>${chip(e, m)}${doc && a[2] ? `<span class="cif">${hecho(a)} de ${a[2]} ${m.unidad.toLowerCase()}</span>` : ''}</div><b>${h(m.nombre)}</b>${abierto(m) && e !== 'si' ? '<span class="abre">Todavía puedes registrarlo en SIMON</span>' : ''}<p>${[falta(a, m), plazo(m)].filter(Boolean).join('. ')}</p><small>Registra: ${h(minus(m.registra))}. Datos al ${fecha(m.corte)}</small>${docs.documentos.some(x => x.plan === m.plan) ? `<a href="#doc-${m.plan.toLowerCase()}">Ver instructivos</a>` : ''}</li>`;
+  return `<li class="t-${e}"><div>${chip(e, m)}${doc && a[2] ? `<span class="cif">${hecho(a)} de ${a[2]} ${m.unidad.toLowerCase()}</span>` : ''}</div><b>${h(m.nombre)}</b>${abierto(m) && e !== 'si' ? '<span class="abre">Todavía puedes registrarlo en SIMON</span>' : ''}<p>${[falta(a, m), plazo(m)].filter(Boolean).join('. ')}</p><small>Registra: ${h(minus(m.registra))}. Datos${m.fuente ? ' de ' + h(m.fuente) : ''} al ${fecha(m.corte)}</small>${m.nota ? `<p class="nota">${h(m.nota)}</p>` : ''}${docs.documentos.some(x => x.plan === m.plan) ? `<a href="#doc-${m.plan.toLowerCase()}">Ver instructivos</a>` : ''}</li>`;
 }
 function detalle(e) {
-  const A = D.avance.filter(a => a[1] === e[0] && mon(a[0]).paraIE), c = cuentas(A.map(a => mon(a[0])));
+  const A = suyas(e), c = cuentas(A.map(a => mon(a[0])));
   const T = A.filter(a => mon(a[0]).situacion === sit), oc = new Set(ocultos[e[0]] || []), V = T.filter(a => !oc.has(a[0]));
   const orden = { no: 0, pro: 1, nd: 2, si: 3 }, act = sit === 'activo', ok = V.filter(a => est(a) === 'si').length, nd = V.filter(a => est(a) === 'nd').length, tot = V.length - nd, q = tot - ok;
   V.sort((a, b) => orden[est(a)] - orden[est(b)] || (mon(a[0]).cierre || '9').localeCompare(mon(b[0]).cierre || '9'));
@@ -101,7 +104,7 @@ function sugerir(q) {
   ul.innerHTML = R.length ? R.map(e => `<li><button data-ie="${e[0]}">${h(e[2])}, ${h(e[3])}<small>Modular ${e[0]}, local ${h(e[1])}, ${h(e[4])}</small></button></li>`).join('') : '<li><p>No encontramos esa IE. Revisa el código o prueba con el nombre.</p></li>';
 }
 async function copiar(b) {
-  const e = IE.get(cod), A = D.avance.filter(a => a[1] === cod && mon(a[0]).paraIE && mon(a[0]).situacion === sit && !(ocultos[cod] || []).includes(a[0]));
+  const e = IE.get(cod), A = suyas(e).filter(a => mon(a[0]).situacion === sit && !(ocultos[cod] || []).includes(a[0]));
   const t = `${e[2]} (${e[3]})\nMonitoreos ${sit}s:\n` + A.map(a => { const m = mon(a[0]); return `- ${m.nombre}: ${nom(est(a), m)}${falta(a, m) ? '. ' + falta(a, m) : ''}${abierto(m) && est(a) !== 'si' ? '. Todavía se puede registrar' : ''}`; }).join('\n') + (self === top ? '\n' + location.href.split('#')[0] + '#ie-' + cod : '');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Resumen copiado'; } catch { b.textContent = 'No se pudo copiar'; }
 }
