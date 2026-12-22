@@ -16,7 +16,7 @@ const ICO = {
 const PDF = '<svg class="pdf" viewBox="0 0 32 40" aria-hidden="true"><path d="M2 0h20l10 10v28a2 2 0 01-2 2H2a2 2 0 01-2-2V2a2 2 0 012-2z" fill="var(--rojo)"/><path d="M22 0l10 10H22z" fill="#ffc9c2"/><path d="M6 20h20M6 26h20M6 32h13" stroke="#fff" stroke-width="2.5"/></svg>';
 const ESTADOS = ['Ejecutado', 'Culminado sin ejecución', 'En ejecución', 'Cierre inconcluso', 'Programado', 'Sin programar'];
 const SING = { Docentes: 'docente', Tutores: 'tutor' };
-let D, docs, original, IE, sit = 'activo', cod = null, ocultos = {};
+let D, docs, IE, sit = 'activo', cod = null, ocultos = {};
 try { ocultos = JSON.parse(localStorage.getItem('mon06-ocultos')) || {}; } catch {}
 
 // Situación de una IE en un monitoreo: si (cumplió), pro (en proceso), no (falta), nd (sin docentes registrados)
@@ -60,8 +60,8 @@ function verMon(m) {
 function documentos(plan) {
   const act = p => D.monitoreos.some(m => m.plan === p && m.situacion === 'activo');
   const G = docs.planes.map(([p, t]) => [p, t, docs.documentos.filter(d => d.plan === p)]).filter(g => g[2].length).sort((a, b) => (b[0] === 'general') - (a[0] === 'general') || act(b[0]) - act(a[0]));
-  app.innerHTML = hero(`<h1>Instructivos y oficios</h1><p>Abre o descarga en PDF los documentos de cada monitoreo.</p><div class="busca"><label for="qd">Buscar documento o monitoreo</label><input id="qd" type="search" autocomplete="off" placeholder="Ejemplo: tutores, oficio"></div>`) + `<section class="zona"><div class="in"><div class="docs">${G.map(([p, t, L]) => `<section id="g-${p.toLowerCase()}"${plan === p.toLowerCase() ? ' class="foco"' : ''}><h2>${h(t)}</h2><p class="nota">${p === 'general' ? 'Sirven para todos los monitoreos' : h(p) + (act(p) ? ', activo' : ', concluido')}</p><ul>${L.map(d => `<li>${PDF}<div><b>${h(d.titulo)}</b><small>${h(d.tipo)}${d.ejemplo ? '. Archivo de ejemplo' : ', PDF'}</small></div>${d.ejemplo || (pdfs[d.archivo] && self !== top) ? `<button class="btn" data-doc="${docs.documentos.indexOf(d)}">Ver</button>` : pdfs[d.archivo] ? `<a class="btn" href="${URL.createObjectURL(pdfs[d.archivo])}" target="_blank">Ver</a>` : `<a class="btn" href="documentos/${encodeURIComponent(d.archivo)}" target="_blank" rel="noopener">Ver</a><a class="btn" href="documentos/${encodeURIComponent(d.archivo)}" download>Descargar</a>`}</li>`).join('')}</ul></section>`).join('')}</div>${G.length ? '' : '<p>Todavía no hay documentos publicados.</p>'}<p id="nada" hidden>No hay documentos con ese texto. Prueba con el nombre del monitoreo.</p></div></section>
-<dialog id="visor" aria-labelledby="vt"><h2 id="vt"></h2><p>En la página real, este botón abre el PDF y al lado aparece otro para descargarlo.</p><form method="dialog"><button class="btn">Cerrar</button></form></dialog>`;
+  app.innerHTML = hero(`<h1>Instructivos y oficios</h1><p>Abre o descarga en PDF los documentos de cada monitoreo.</p><div class="busca"><label for="qd">Buscar documento o monitoreo</label><input id="qd" type="search" autocomplete="off" placeholder="Ejemplo: tutores, oficio"></div>`) + `<section class="zona"><div class="in"><div class="docs">${G.map(([p, t, L]) => `<section id="g-${p.toLowerCase()}"${plan === p.toLowerCase() ? ' class="foco"' : ''}><h2>${h(t)}</h2><p class="nota">${p === 'general' ? 'Sirven para todos los monitoreos' : h(p) + (act(p) ? ', activo' : ', concluido')}</p><ul>${L.map(d => `<li>${PDF}<div><b>${h(d.titulo)}</b><small>${h(d.tipo)}, PDF</small></div><a class="btn" href="documentos/${encodeURIComponent(d.archivo)}" target="_blank" rel="noopener">Ver</a><a class="btn" href="documentos/${encodeURIComponent(d.archivo)}" download>Descargar</a></li>`).join('')}</ul></section>`).join('')}</div>${G.length ? '' : '<p>Todavía no hay documentos publicados.</p>'}<p id="nada" hidden>No hay documentos con ese texto. Prueba con el nombre del monitoreo.</p></div></section>
+`;
   if (plan) document.getElementById('g-' + plan)?.scrollIntoView({ block: 'center' });
 }
 function falta(a, m) {
@@ -106,144 +106,26 @@ async function copiar(b) {
   try { await navigator.clipboard.writeText(t); b.textContent = 'Resumen copiado'; } catch { b.textContent = 'No se pudo copiar'; }
 }
 
-// Actualización: los archivos se leen en este navegador y no se envían a ningún lado.
-let espera = {}, pdfs = {}, plegado = {}, cambios = false;
-const op = (L, v) => L.map(x => `<option${x === v ? ' selected' : ''}>${h(x)}</option>`).join('');
-const TIPOS = ['Instructivo', 'Oficio múltiple', 'Protocolo', 'Otro'];
-// Enlace para subir archivos a la carpeta del repositorio, cuando la página está en GitHub Pages
-const enGit = c => { const u = location.hostname.match(/^(.+)\.github\.io$/), r = location.pathname.split('/')[1]; return u && r ? `<a href="https://github.com/${h(u[1])}/${h(r)}/upload/main/${c}" target="_blank" rel="noopener">${c}</a>` : c; };
-function actualizar(msg = '', nuevo = {}) {
-  const abierto = (id, t, cont) => `<details class="blo" id="${id}"${plegado[id] ? ' open' : ''}><summary>${t}</summary>${cont}</details>`;
-  const campo = (id, t, x) => `<label for="${id}">${t}${x}</label>`;
-  app.innerHTML = `<section class="hero"><div class="in"><div><h1>Actualizar datos</h1><p>Los archivos se leen solo en tu navegador. De SIMON se toman únicamente códigos y estados: los DNI y los nombres no pasan a la página.</p></div></div></section><section class="zona"><div class="in"><h2>Adjuntar reportes de SIMON</h2><div class="adj"><label for="xls">Uno o varios archivos .xlsx. El monitoreo se reconoce por el código de instrumento. Si es nuevo, podrás agregarlo aquí mismo.</label><br><input id="xls" type="file" accept=".xlsx" multiple></div><div id="res" aria-live="polite">${msg}</div>
-${abierto('b-mon', `Monitoreos (${D.monitoreos.length})`, `<p class="nota">Cambia el nombre, la situación, la meta o la fecha de cierre.</p><ul class="adm">${D.monitoreos.map(m => `<li><div>${campo('t-' + m.id, 'Nombre', `<input id="t-${h(m.id)}" data-campo="nombre" data-id="${h(m.id)}" value="${h(m.nombre)}">`)}<small class="nota">${h(m.plan)}, ${h(m.inst)}, ${h(minus(m.registra))}. Datos al ${fecha(m.corte)}</small></div>${campo('s-' + m.id, 'Situación', `<select id="s-${h(m.id)}" data-campo="situacion" data-id="${h(m.id)}"><option value="activo"${m.situacion === 'activo' ? ' selected' : ''}>Activo</option><option value="concluido"${m.situacion === 'concluido' ? ' selected' : ''}>Concluido</option></select>`)}${campo('m-' + m.id, `Meta (${h(uni(m))})`, `<input id="m-${h(m.id)}" type="number" min="1" data-campo="meta" data-id="${h(m.id)}" value="${m.meta}">`)}${campo('c-' + m.id, 'Fecha de cierre', `<input id="c-${h(m.id)}" type="date" data-campo="cierre" data-id="${h(m.id)}" value="${h(m.cierre)}">`)}<div class="pie"><label class="ab"><input type="checkbox" id="r-${h(m.id)}" data-campo="registroAbierto" data-id="${h(m.id)}"${m.registroAbierto ? ' checked' : ''}>Aún permite registro</label><button class="lnk" data-quitar="${h(m.id)}">Quitar</button></div></li>`).join('')}</ul>`)}
-${abierto('b-nue', 'Agregar un monitoreo', `<form id="f-mon" class="ficha">${campo('n-nombre', 'Nombre que verán los directores', `<input id="n-nombre" required value="${h(nuevo.nombre)}">`)}
-${campo('n-plan', 'Plan', `<input id="n-plan" required pattern="PM-\\d+" placeholder="PM-000" value="${h(nuevo.plan)}">`)}${campo('n-inst', 'Instrumento', `<input id="n-inst" required pattern="INST-\\d+" placeholder="INST-000" value="${h(nuevo.inst)}">`)}
-${campo('n-reg', 'Quién registra', `<select id="n-reg">${op(['Director', 'Directivo o especialista', 'Docente tutor', 'Especialista UGEL'])}</select>`)}${campo('n-uni', 'Qué se cuenta', `<select id="n-uni">${op(['IE', 'Docentes', 'Tutores'])}</select>`)}
-${campo('n-meta', 'Meta (si la dejas vacía, son todas las IE de la lista)', '<input id="n-meta" type="number" min="1">')}${campo('n-pct', 'O un % de las IE de la lista', '<input id="n-pct" type="number" min="1" max="100" placeholder="Ejemplo: 53">')}${campo('n-cierre', 'Fecha de cierre', '<input id="n-cierre" type="date">')}
-<fieldset><legend>IE a las que les corresponde</legend><label class="ab"><input type="radio" name="alc" id="n-todas" value="todas"${nuevo.cods ? '' : ' checked'}>Todas las IE de la página (${IE.size})</label><label class="ab"><input type="radio" name="alc" id="n-lista" value="lista"${nuevo.cods ? ' checked' : ''}>Solo estas (focalizado)</label><textarea id="n-cods" rows="4" aria-label="Códigos modulares" placeholder="Pega aquí los códigos modulares">${nuevo.cods ? h(nuevo.cods.join('\n')) : ''}</textarea><label for="n-xls">O toma los códigos de un Excel con la columna CÓDIGO MODULAR</label><input id="n-xls" type="file" accept=".xlsx"><p class="nota" id="n-info">${nuevo.cods ? `${nuevo.cods.length} IE de la UGEL 06 encontradas en la hoja Meta de tu archivo.` : ''}</p></fieldset>
-<p class="err" id="n-err" role="alert"></p><button class="btn pri">Agregar monitoreo</button></form>`)}
-${abierto('b-doc', `Documentos (${docs.documentos.length})`, `<form id="f-doc" class="ficha">${campo('d-pdf', 'Archivo PDF', '<input id="d-pdf" type="file" accept="application/pdf,.pdf" required>')}${campo('d-tit', 'Título', '<input id="d-tit" required>')}${campo('d-tipo', 'Tipo', `<select id="d-tipo">${op(TIPOS)}</select>`)}${campo('d-plan', 'Monitoreo', `<select id="d-plan">${docs.planes.map(x => `<option value="${h(x[0])}">${h(x[1])}${x[0] === 'general' ? '' : ' (' + h(x[0]) + ')'}</option>`).join('')}</select>`)}<p class="err" id="d-err" role="alert"></p><button class="btn pri">Agregar documento</button></form>
-<ul class="lisdoc">${docs.documentos.map((d, i) => `<li><div><b>${h(d.titulo)}</b><small class="nota">${h(d.tipo)}, ${h(docs.planes.find(x => x[0] === d.plan)?.[1])}${d.ejemplo ? '. Ejemplo' : '. ' + h(d.archivo)}</small></div><button class="lnk" data-quitadoc="${i}">Quitar</button></li>`).join('')}</ul>${docs.documentos.some(d => d.ejemplo) ? '<button class="btn" id="sinejemplos">Quitar todos los ejemplos</button>' : ''}`)}
-<h2 style="margin-top:34px">Guardar los cambios</h2>${self === top ? `<p class="nota">Descarga los archivos y súbelos a tu repositorio de GitHub. La página se actualiza en unos minutos.</p><ul><li>datos.json y documentos.json van en ${enGit('docs/data')}.</li>${Object.keys(pdfs).length ? `<li>En ${enGit('docs/documentos')} van: ${h(Object.keys(pdfs).join(', '))}.</li>` : ''}</ul>` : '<p class="nota">En este prototipo puedes probar todo y ver el resultado en las otras pestañas, pero los cambios se pierden al recargar. En la página real podrás guardarlos.</p>'}<div class="acc">${self === top ? '<button class="btn pri" id="bajar">Descargar archivos</button>' : ''}<button class="btn" id="deshacer">Descartar cambios</button></div></div></section>`;
-}
-const cargarXLSX = () => self.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => no(Error('No se pudo cargar el lector de Excel. Revisa tu conexión.')); document.head.append(s); });
-const COD = ['CÓDIGO MODULAR', 'COD_MOD', 'CODIGO MODULAR'];
-const hoja = (wb, n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false, range: 0 });
-const cod7 = x => { const t = String(x).trim(); return /^\d{5,7}$/.test(t) ? t.padStart(7, '0') : t; };
-// Códigos de la UGEL 06 en una hoja de metas (no toma padrones ni reportes)
-function codigos(wb, soloMeta) {
-  for (const n of [...wb.SheetNames].sort((a, b) => /meta/i.test(b) - /meta/i.test(a))) {
-    if (soloMeta && !/meta/i.test(n)) continue;
-    const R = hoja(wb, n), i = R.slice(0, 15).findIndex(r => r.some(c => COD.includes(String(c).trim().toUpperCase()))); if (i < 0) continue;
-    const c = R[i].findIndex(x => COD.includes(String(x).trim().toUpperCase())), T = [...new Set(R.slice(i + 1).map(r => cod7(r[c])).filter(x => /^\d{7}$/.test(x)))], L = T.filter(x => IE.has(x));
-    if (L.length) return L;
-  }
-  return null;
-}
-function aplicar(m, N, corte, vistos, unico) {
-  for (const a of filas(m.id)) {
-    let v = N.get(a[1]) || [0, 0, 0, 0, 0, 0];
-    if (!SING[m.unidad]) { const i = v.findIndex(x => x); v = v.map((_, j) => +(j === i)); }
-    a.splice(3, 6, ...v); if (m.unidad === 'Docentes' || m.metaRegistrados) a[2] = v.reduce((x, y) => x + y, 0);
-  }
-  m.corte = corte; if (unico) m.fuera = [...N].filter(([c]) => !vistos.has(c)).reduce((x, [, v]) => x + v.reduce((p, q) => p + q, 0), 0);
-}
-async function leer(files) {
-  const out = []; let nuevo; $('#res').innerHTML = '<p>Leyendo…</p>';
-  try { await cargarXLSX(); } catch (e) { $('#res').innerHTML = `<p>${h(e.message)}</p>`; return; }
-  for (const f of files) {
-    let hallado = 0;
-    try {
-      const wb = XLSX.read(await f.arrayBuffer()), corte = new Date(f.lastModified - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-      for (const s of wb.SheetNames) {
-        const R = hoja(wb, s), hi = R.slice(0, 15).findIndex(r => r.includes('CÓDIGO DE INSTITUCIÓN') && r.includes('ESTADO')); if (hi < 0) continue;
-        hallado++;
-        const enc = R.slice(0, hi).map(r => r.join(' ')).join('\n'), inst = (enc.match(/INST-\d+/) || [])[0], ms = D.monitoreos.filter(m => m.inst === inst);
-        const ic = R[hi].indexOf('CÓDIGO DE INSTITUCIÓN'), ie = R[hi].indexOf('ESTADO'), F = R.slice(hi + 1).filter(r => r[ic]);
-        const raros = [...new Set(F.map(r => String(r[ie]).trim()).filter(x => !ESTADOS.includes(x)))];
-        if (raros.length) { out.push(`<p><b>${h(inst || s)}</b>: no se actualizó. Tiene estados que no reconozco: ${h(raros.join(', '))}.</p>`); continue; }
-        const sede = ms.length && !ms[0].paraIE, N = new Map();
-        for (const r of F) { const c = sede ? String(r[ic]).trim() : cod7(r[ic]); (N.get(c) || N.set(c, [0, 0, 0, 0, 0, 0]).get(c))[ESTADOS.indexOf(String(r[ie]).trim())]++; }
-        if (!ms.length) {
-          if (!inst) { out.push(`<p><b>${h(f.name)}</b>: la hoja ${h(s)} no indica el código de instrumento.</p>`); continue; }
-          const pl = enc.match(/(PM-\d+)\s*-\s*(.+)/) || []; espera[inst] = { N, corte };
-          nuevo ??= { inst, plan: pl[1] || '', nombre: (pl[2] || '').trim(), cods: codigos(wb, true) };
-          out.push(`<p><b>${h(inst)}</b> es un monitoreo nuevo. ${nuevo.inst === inst ? 'Completa su ficha en "Agregar un monitoreo" y se cargará con este reporte.' : 'Su reporte ya está leído: agrega su ficha con ese código de instrumento.'}</p>`); continue;
-        }
-        const vistos = new Set(ms.flatMap(m => filas(m.id).map(a => a[1])));
-        for (const m of ms) { const antes = total(m); aplicar(m, N, corte, vistos, ms.length === 1); cambios = true; out.push(`<p><b>${h(m.nombre)}</b> (${h(m.inst)}): ${n(antes)} completados antes, ${n(total(m))} ahora.</p>`); }
-      }
-      if (!hallado) out.push(`<p><b>${h(f.name)}</b>: no encontré una hoja con el formato de SIMON.</p>`);
-    } catch { out.push(`<p><b>${h(f.name)}</b>: no se pudo leer el archivo.</p>`); }
-  }
-  if (nuevo) plegado['b-nue'] = true;
-  actualizar(out.join(''), nuevo);
-  if (nuevo) $('#b-nue').scrollIntoView({ block: 'start' });
-}
-async function leerLista(f) {
-  const i = $('#n-info'); i.textContent = 'Leyendo…';
-  try { await cargarXLSX(); const L = codigos(XLSX.read(await f.arrayBuffer())); if (!L) { i.textContent = 'No encontré códigos de la UGEL 06 en ese archivo.'; return; } $('#n-cods').value = L.join('\n'); $('#n-lista').checked = true; i.textContent = `${L.length} IE de la UGEL 06 encontradas.`; } catch { i.textContent = 'No se pudo leer el archivo.'; }
-}
-function agregarMon() {
-  const v = i => $('#n-' + i).value.trim(), err = t => { $('#n-err').textContent = t; }, plan = v('plan'), inst = v('inst'), unidad = v('uni'), id = plan.slice(3) + '-' + inst.slice(5);
-  if (D.monitoreos.some(m => m.inst === inst)) return err(`El instrumento ${inst} ya está en la página.`);
-  const sede = v('reg') === 'Especialista UGEL', lista = $('#n-lista').checked, C = lista ? [...new Set($('#n-cods').value.split(/[\s,;]+/).filter(Boolean).map(cod7))] : [...IE.keys()], mal = C.filter(c => !IE.has(c));
-  if (!C.length) return err('Pega los códigos modulares o elige todas las IE.');
-  if (mal.length) return err(`Estos códigos no están entre las IE de la página: ${mal.slice(0, 8).join(', ')}${mal.length > 8 ? ' y ' + (mal.length - 8) + ' más' : ''}.`);
-  const pc = +v('pct') || null, doc = !!SING[unidad]; if (doc && !+v('meta')) return err(`Escribe la meta en número de ${unidad.toLowerCase()}.`);
-  const m = { id, plan, inst, nombre: v('nombre'), registra: v('reg'), unidad, meta: +v('meta') || (pc ? Math.ceil(C.length * pc / 100) : C.length), pctMeta: !+v('meta') && pc && pc < 100 ? pc / 100 : null, cierre: v('cierre'), corte: '', situacion: 'activo', paraIE: !sede, fuera: 0, ...(doc ? { metaRegistrados: true } : {}) };
-  D.monitoreos.push(m); for (const c of C) D.avance.push([id, c, doc ? 0 : 1, 0, 0, 0, 0, 0, 0]);
-  if (!docs.planes.some(x => x[0] === plan)) docs.planes.splice(-1, 0, [plan, m.nombre]);
-  const e = espera[inst]; if (e) { aplicar(m, e.N, e.corte, new Set(C), true); delete espera[inst]; } else m.corte = new Date().toLocaleDateString('sv');
-  cambios = true; plegado['b-nue'] = false;
-  actualizar(`<p><b>${h(m.nombre)}</b> se agregó como activo, con ${n(C.length)} IE y una meta de ${n(m.meta)}. ${e ? `Lleva ${n(total(m))} completados.` : 'Adjunta su reporte de SIMON para cargar el avance.'}</p>`); $('#res').scrollIntoView({ block: 'center' });
-}
-function agregarDoc() {
-  const f = $('#d-pdf').files[0], err = t => { $('#d-err').textContent = t; };
-  if (!f || !/\.pdf$/i.test(f.name)) return err('Elige un archivo PDF.');
-  if (f.size > 25 * 1048576) return err('El PDF pesa más de 25 MB, el máximo que GitHub acepta desde su página. Redúcelo y vuelve a intentar.');
-  let b = limpio(f.name.replace(/\.pdf$/i, '')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'documento', a = b + '.pdf', k = 2; while (docs.documentos.some(d => d.archivo === a)) a = `${b}-${k++}.pdf`;
-  pdfs[a] = f; docs.documentos.push({ plan: $('#d-plan').value, tipo: $('#d-tipo').value, titulo: $('#d-tit').value.trim(), archivo: a }); cambios = true;
-  actualizar(`<p><b>${h($('#d-tit').value)}</b> se agregó a Documentos.</p>`); $('#res').scrollIntoView({ block: 'center' });
-}
-function bajar() {
-  const L = X => '[\n' + X.map(x => JSON.stringify(x)).join(',\n') + '\n]';
-  const A = [['datos.json', new Blob([`{"monitoreos":${L(D.monitoreos)},\n"ie":${L(D.ie)},\n"avance":${L(D.avance)}}\n`])], ['documentos.json', new Blob([`{"planes":${L(docs.planes)},\n"documentos":${L(docs.documentos)}}\n`])], ...Object.entries(pdfs)];
-  A.forEach(([nombre, b], i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, i * 400)); cambios = false;
-}
-
 function ruta(ev) {
   const k = location.hash.slice(1) || 'resumen', ie = k.match(/^ie-(\d{7})$/), dc = k.match(/^doc(?:umentos|-([a-z0-9-]+))$/);
-  if (ie && IE.has(ie[1])) { if (cod !== ie[1]) { cod = ie[1]; } miIE(); } else if (k === 'mi-ie') { cod = null; miIE(); } else if (k === 'actualizar') actualizar(); else if (dc) documentos(dc[1]); else resumen();
+  if (ie && IE.has(ie[1])) { if (cod !== ie[1]) { cod = ie[1]; } miIE(); } else if (k === 'mi-ie') { cod = null; miIE(); } else if (dc) documentos(dc[1]); else resumen();
   for (const [t, si] of [['#t-resumen', k === 'resumen'], ['#t-ie', k === 'mi-ie' || !!ie], ['#t-doc', !!dc]]) si ? $(t).setAttribute('aria-current', 'page') : $(t).removeAttribute('aria-current');
   if (ev && !dc?.[1]) scrollTo(0, 0);
 }
 app.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.sit) { sit = d.sit; const y = scrollY; ruta(); scrollTo(0, y); $(`[data-sit=${sit}]`)?.focus({ preventScroll: true }); } else if (d.mon) verMon(mon(d.mon));
-  else if (d.ie) { location.hash = 'ie-' + d.ie; } else if (d.doc) { $('#vt').textContent = docs.documentos[d.doc].titulo; $('#visor').showModal(); } else if (b.id === 'copiar') copiar(b); else if (b.id === 'bajar') bajar();
-  else if (b.id === 'deshacer') { [D, docs] = original.map(t => JSON.parse(t)); IE = new Map(D.ie.map(e => [e[0], e])); espera = {}; pdfs = {}; cambios = false; actualizar('<p>Se descartaron los cambios.</p>'); }
-  else if (d.quitar) { const m = mon(d.quitar); if (b.dataset.ok) { D.monitoreos = D.monitoreos.filter(x => x !== m); D.avance = D.avance.filter(a => a[0] !== m.id); cambios = true; actualizar(`<p><b>${h(m.nombre)}</b> se quitó de la página.</p>`); } else { b.dataset.ok = 1; b.textContent = '¿Quitarlo? Toca de nuevo'; } }
-  else if (d.quitadoc) { const [x] = docs.documentos.splice(d.quitadoc, 1); delete pdfs[x.archivo]; cambios = true; actualizar(`<p><b>${h(x.titulo)}</b> se quitó de Documentos.</p>`); }
-  else if (b.id === 'sinejemplos') { docs.documentos = docs.documentos.filter(x => !x.ejemplo); cambios = true; actualizar('<p>Se quitaron los documentos de ejemplo.</p>'); }
+  else if (d.ie) { location.hash = 'ie-' + d.ie; } else if (b.id === 'copiar') copiar(b);
 });
 app.addEventListener('click', ev => { if (ev.target.id === 'visor') ev.target.close(); });
 app.addEventListener('input', ev => { if (ev.target.id === 'q') sugerir(ev.target.value);
   if (ev.target.id === 'qd') { const t = limpio(ev.target.value).split(' '); let v = 0; for (const s of app.querySelectorAll('.docs section')) { const g = limpio(s.querySelector('h2').textContent + ' ' + s.querySelector('.nota').textContent); let k = 0; for (const li of s.querySelectorAll('li')) { li.hidden = !t.every(p => (g + ' ' + limpio(li.textContent)).includes(p)); k += !li.hidden; } s.hidden = !k; v += k; } $('#nada').hidden = !!v; } });
-app.addEventListener('submit', ev => { if (ev.target.id === 'f-mon') { ev.preventDefault(); agregarMon(); } else if (ev.target.id === 'f-doc') { ev.preventDefault(); agregarDoc(); } });
-app.addEventListener('toggle', ev => { if (ev.target.classList.contains('blo')) plegado[ev.target.id] = ev.target.open; }, true);
-addEventListener('beforeunload', ev => { if (cambios && self === top) ev.preventDefault(); });
 app.addEventListener('keydown', ev => { if (ev.target.id === 'q' && ev.key === 'Enter') $('#sug button')?.click(); });
 app.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
-  if (t.id === 'xls') leer([...t.files]);
-  else if (d.campo) { const m = mon(d.id); if (d.campo === 'meta') { if (+t.value > 0) { m.meta = +t.value; m.pctMeta = null; } } else if (d.campo === 'nombre') { if (t.value.trim()) m.nombre = t.value.trim(); else t.value = m.nombre; } else m[d.campo] = t.type === 'checkbox' ? t.checked : t.value; cambios = true; }
-  else if (t.id === 'd-pdf') { if (t.files[0] && !$('#d-tit').value) $('#d-tit').value = t.files[0].name.replace(/\.pdf$/i, ''); }
-  else if (t.id === 'n-xls' && t.files[0]) leerLista(t.files[0]);
-  else if (d.ver) { const s = new Set(ocultos[cod] || []); t.checked ? s.delete(d.ver) : s.add(d.ver); ocultos[cod] = [...s]; try { localStorage.setItem('mon06-ocultos', JSON.stringify(ocultos)); } catch {} $('#det').innerHTML = detalle(IE.get(cod)); $('#ver').open = true; $(`[data-ver="${d.ver}"]`)?.focus(); }
+  if (d.ver) { const s = new Set(ocultos[cod] || []); t.checked ? s.delete(d.ver) : s.add(d.ver); ocultos[cod] = [...s]; try { localStorage.setItem('mon06-ocultos', JSON.stringify(ocultos)); } catch {} $('#det').innerHTML = detalle(IE.get(cod)); $('#ver').open = true; $(`[data-ver="${d.ver}"]`)?.focus(); }
 });
 addEventListener('hashchange', ruta);
 const baja = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.text(); });
-Promise.all([baja('data/datos.json'), baja('data/documentos.json')]).then(([t, x]) => { docs = JSON.parse(x); original = [t, x]; D = JSON.parse(t); IE = new Map(D.ie.map(e => [e[0], e])); ruta(); }).catch(() => { app.innerHTML = '<p class="in carga">No se pudieron cargar los datos. Vuelve a abrir la página.</p>'; });
+Promise.all([baja('data/datos.json'), baja('data/documentos.json')]).then(([t, x]) => { docs = JSON.parse(x); D = JSON.parse(t); IE = new Map(D.ie.map(e => [e[0], e])); ruta(); }).catch(() => { app.innerHTML = '<p class="in carga">No se pudieron cargar los datos. Vuelve a abrir la página.</p>'; });
 }

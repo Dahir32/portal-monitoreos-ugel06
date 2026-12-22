@@ -1,14 +1,21 @@
 # Portal de monitoreos UGEL 06
 
-Página para que los directores vean el avance de los monitoreos y lo que le falta a su IE.
+Página para que los directores vean el avance de los monitoreos y lo que le falta a su IE:
+https://dahir32.github.io/portal-monitoreos-ugel06/
 
-## Actualizar los datos
+## Cómo se actualiza
 
-1. Abre la página y entra a **Actualizar datos**, al pie.
-2. Adjunta el reporte de SIMON, cambia lo que haga falta o agrega un PDF.
-3. Toca **Descargar archivos**.
-4. Sube `datos.json` y `documentos.json` a `docs/data`, y los PDF a `docs/documentos`. En la página están los enlaces directos.
-5. Confirma con **Commit changes**. La página se actualiza en unos minutos.
+Los archivos de trabajo están en la computadora del responsable, no en este repositorio.
+
+- `MONITOREOS EXCEL/VIGENTES`: monitoreos activos.
+- `MONITOREOS EXCEL/CONCLUIDOS`: monitoreos concluidos. La carpeta define la situación que muestra la página.
+- `Ficha de monitoreos.xlsx`: nombre, meta, fecha de cierre y si aún permite registro.
+- `DOCUMENTOS PDF`: instructivos, oficios y protocolos.
+
+A partir de esos archivos se generan:
+
+- `docs/data/datos.json`: monitoreos y avance por IE.
+- `docs/data/documentos.json`: lista de documentos. Los PDF van en `docs/documentos`.
 
 ## Cambiar el logo
 
