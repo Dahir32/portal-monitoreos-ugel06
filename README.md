@@ -7,8 +7,8 @@ https://dahir32.github.io/portal-monitoreos-ugel06/
 
 Los archivos de trabajo están en la computadora del responsable, no en este repositorio.
 
-- `MONITOREOS EXCEL/VIGENTES`: monitoreos activos.
-- `MONITOREOS EXCEL/CONCLUIDOS`: monitoreos concluidos. La carpeta define la situación que muestra la página.
+- `MONITOREOS EXCEL/MONITOREOS ACTIVOS`: monitoreos activos.
+- `MONITOREOS EXCEL/MONITOREOS CONCLUIDOS`: monitoreos concluidos. La carpeta define la situación que muestra la página.
 - `Ficha de monitoreos.xlsx`: nombre, meta, fecha de cierre y si aún permite registro.
 - `DOCUMENTOS PDF`: instructivos, oficios y protocolos.
 
