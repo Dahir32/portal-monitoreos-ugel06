@@ -1,0 +1,6 @@
+# Nunca subir los Excel originales: tienen DNI y nombres
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+datos_origen/
