@@ -15,7 +15,7 @@ const ICO = {
   no: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>' };
 const PDF = '<svg class="pdf" viewBox="0 0 32 40" aria-hidden="true"><path d="M2 0h20l10 10v28a2 2 0 01-2 2H2a2 2 0 01-2-2V2a2 2 0 012-2z" fill="var(--rojo)"/><path d="M22 0l10 10H22z" fill="#ffc9c2"/><path d="M6 20h20M6 26h20M6 32h13" stroke="#fff" stroke-width="2.5"/></svg>';
 const ESTADOS = ['Ejecutado', 'Culminado sin ejecución', 'En ejecución', 'Cierre inconcluso', 'Programado', 'Sin programar'];
-const SING = { Docentes: 'docente', Tutores: 'tutor', Asesores: 'asesor', Directivos: 'directivo' };
+const SING = { Docentes: 'docente', Tutores: 'tutor', Asesores: 'asesor', Directivos: 'directivo', Estudiantes: 'estudiante' };
 let D, docs, IE, sit = 'activo', cod = null, ocultos = {};
 try { ocultos = JSON.parse(localStorage.getItem('mon06-ocultos')) || {}; } catch {}
 
@@ -55,7 +55,7 @@ function verMon(m) {
   const mx = Math.max(...S.map(s => s[1]), 1);
   $('#visor').innerHTML = `<form method="dialog"><button class="cer" aria-label="Cerrar">×</button></form><div class="dcab">${anillo(p, pt(p), !g)}<div><h2 id="vt">${h(m.nombre)}</h2><p>${n(t)} de ${n(m.meta)} ${h(uni(m))}. ${g ? `${g > 1 ? "Faltan" : "Falta"} ${n(g)} para la meta.` : 'Meta alcanzada.'}</p></div></div>
 <h3>Estado de los registros</h3><ul class="estados">${S.filter(s => s[1]).map(s => `<li><span>${s[0]}</span><b>${n(s[1])}</b><i><i style="width:${s[1] / mx * 100}%"></i></i></li>`).join('')}</ul>
-<p class="nota">${[m.pctMeta ? `La meta es el ${Math.round(m.pctMeta * 100)} % de las ${F.length} IE` : '', plazo(m), abierto(m) ? 'SIMON aún permite registrar' : '', `${h(m.plan)}, ${h(m.inst)}`, `Datos de ${h(m.fuente || 'SIMON')} al ${fecha(m.corte)}`].filter(Boolean).join('. ')}.</p>${m.nota ? `<p class="nota">${h(m.nota)}</p>` : ''}${docs.documentos.some(x => x.plan === m.plan) ? `<a class="btn" href="#doc-${m.plan.toLowerCase()}">Ver instructivos y oficios</a>` : ''}`;
+<p class="nota">${[m.pctMeta ? `La meta es el ${Math.round(m.pctMeta * 100)} % de las ${F.length} IE` : '', plazo(m), abierto(m) ? 'SIMON aún permite registrar' : '', `${h(m.plan)}, ${h(m.inst)}`, `Datos de ${h(m.fuente || 'SIMON')} al ${fecha(m.corte)}`].filter(Boolean).join('. ')}.</p>${m.desglose ? `<p class="nota">${h(m.desglose)}</p>` : ''}${m.nota ? `<p class="nota">${h(m.nota)}</p>` : ''}${docs.documentos.some(x => x.plan === m.plan) ? `<a class="btn" href="#doc-${m.plan.toLowerCase()}">Ver instructivos y oficios</a>` : ''}`;
   $('#visor').showModal();
 }
 
@@ -76,7 +76,7 @@ function falta(a, m) {
 }
 function miIE() {
   const e = cod && IE.get(cod);
-  app.innerHTML = (e ? hero(`<h1>${h(e[2])}</h1><p>${h(e[3])}, ${h(e[4])}. Código modular ${e[0]}, código de local ${h(e[1])}.</p>${buscador('Buscar otra IE')}`) : hero(`<h1>Busca tu IE</h1><p>Verás qué monitoreos le corresponden, cuáles cumplió y qué le falta.</p>${buscador('Nombre o código')}`)) + (e ? `<section class="zona"><div class="in" id="det">${detalle(e)}</div></section>` : '');
+  app.innerHTML = (e ? hero(`<h1>${h(e[2])}</h1><p>${[e[3], e[4]].filter(Boolean).map(h).join(', ')}. Código modular ${e[0]}${e[1] ? `, código de local ${h(e[1])}` : ''}.</p>${buscador('Buscar otra IE')}`) : hero(`<h1>Busca tu IE</h1><p>Verás qué monitoreos le corresponden, cuáles cumplió y qué le falta.</p>${buscador('Nombre o código')}`)) + (e ? `<section class="zona"><div class="in" id="det">${detalle(e)}</div></section>` : '');
 }
 function tarIE(a) {
   const m = mon(a[0]), e = est(a), doc = SING[m.unidad];
@@ -101,7 +101,7 @@ ${no.length ? `<details><summary>${no.length > 1 ? no.length + ' monitoreos no l
 function sugerir(q) {
   const t = limpio(q), ul = $('#sug'); if (t.length < 2) { ul.innerHTML = ''; return; }
   const P = t.split(' '), R = [...IE.values()].filter(e => { const s = limpio([e[2], e[0], e[1]].join(' ')); return P.every(p => s.includes(p)); }).slice(0, 30);
-  ul.innerHTML = R.length ? R.map(e => `<li><button data-ie="${e[0]}">${h(e[2])}, ${h(e[3])}<small>Modular ${e[0]}, local ${h(e[1])}, ${h(e[4])}</small></button></li>`).join('') : '<li><p>No encontramos esa IE. Revisa el código o prueba con el nombre.</p></li>';
+  ul.innerHTML = R.length ? R.map(e => `<li><button data-ie="${e[0]}">${h(e[2])}, ${h(e[3])}<small>Modular ${e[0]}${e[1] ? `, local ${h(e[1])}` : ''}${e[4] ? `, ${h(e[4])}` : ''}</small></button></li>`).join('') : '<li><p>No encontramos esa IE. Revisa el código o prueba con el nombre.</p></li>';
 }
 async function copiar(b) {
   const e = IE.get(cod), A = suyas(e).filter(a => mon(a[0]).situacion === sit && !(ocultos[cod] || []).includes(a[0]));
